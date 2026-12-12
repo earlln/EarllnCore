@@ -963,3 +963,45 @@ if (native.isNative) {
 if (!native.isNative && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* ───────────────── 새 버전 안내 (웹) ─────────────────
+   올라가 있는 version.js 의 APP_VERSION 이 지금 화면보다 새것이면 위에 띠를 띄운다.
+   안드로이드 앱은 앱 자체의 업데이트(AppUpdater)가 맡으므로 웹에서만. */
+function verNewer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+}
+let updateShownFor = '';
+async function checkWebUpdate() {
+  try {
+    const r = await fetch('version.js?update-check=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const m = (await r.text()).match(/APP_VERSION\s*=\s*'([^']+)'/);
+    if (!m || !verNewer(m[1], window.APP_VERSION || '0') || updateShownFor === m[1] || document.querySelector('.upbar')) return;
+    updateShownFor = m[1];
+    const bar = document.createElement('div');
+    bar.className = 'upbar';
+    const label = document.createElement('span');
+    label.textContent = t('update_ready', { v: m[1] });
+    const go = document.createElement('button');
+    go.className = 'go';
+    go.textContent = t('update_reload');
+    go.onclick = async () => {
+      try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (e) {}
+      location.reload();
+    };
+    const x = document.createElement('button');
+    x.className = 'x';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'close');
+    x.onclick = () => bar.remove();
+    bar.append(label, go, x);
+    document.body.appendChild(bar);
+  } catch (e) { /* 오프라인 등: 다음에 다시 */ }
+}
+if (!native.isNative && location.protocol.startsWith('http')) {
+  setTimeout(checkWebUpdate, 3000);
+  setInterval(() => { if (document.visibilityState === 'visible') checkWebUpdate(); }, 30 * 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkWebUpdate(); });
+}

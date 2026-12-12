@@ -1,5 +1,5 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시합니다. 파일을 고치면 VERSION을 올려 주세요.
-const VERSION = 'core-fit-v9';
+const VERSION = 'core-fit-v10';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'i18n.js', 'version.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['mckenzie', 'plank', 'birddog'].flatMap(id => [`media/${id}.jpg`, `media/${id}-loop.mp4`]),
@@ -17,6 +17,7 @@ self.addEventListener('activate', e => {
 // 네트워크 우선, 실패하면 캐시 (업데이트가 바로 반영되도록)
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).searchParams.has('update-check')) return; // 새 버전 확인은 캐시에 넣지 않음
   e.respondWith(
     fetch(e.request)
       .then(res => {
